@@ -14,21 +14,51 @@ git_guardrails_is_protected() {
   esac
 }
 
+GIT_GUARDRAILS_RESTORE_PATTERN="git restore[^;&|]*[[:space:]](\.|-f|--[[:space:]]*\.)([[:space:]]|$)"
+
 # Patterns that are destructive no matter which branch is checked out.
 GIT_GUARDRAILS_PATTERNS=(
   "git reset[^;&|]*[[:space:]]--hard"
   "git clean[^;&|]*[[:space:]](-[a-zA-Z]*f|--force)"
   "git branch[^;&|]*[[:space:]](-D|--delete[[:space:]]+--force)"
   "git checkout[^;&|]*[[:space:]](\.|-f|--[[:space:]]*\.)([[:space:]]|$)"
-  "git restore[^;&|]*[[:space:]](\.|-f|--[[:space:]]*\.)([[:space:]]|$)"
+  "$GIT_GUARDRAILS_RESTORE_PATTERN"
   "git push[^;&|]*[[:space:]](-f|--force)([[:space:]]|$)"
   "git push[^;&|]*[[:space:]]\+[^[:space:]]+"
 )
+
+# True when a `git restore` only touches the index, so it cannot discard worktree
+# changes: --staged/-S is present and --worktree/-W and --force/-f are absent.
+git_guardrails_restore_staged_only() {
+  local cmd="$1" token
+  local -a tokens
+  read -r -a tokens <<<"$cmd"
+
+  local staged=0 worktree=0 force=0
+  for token in "${tokens[@]}"; do
+    case "$token" in
+      --staged | -S) staged=1 ;;
+      --worktree | -W) worktree=1 ;;
+      -f | --force) force=1 ;;
+      -[SWf]*)
+        [[ "$token" == *S* ]] && staged=1
+        [[ "$token" == *W* ]] && worktree=1
+        [[ "$token" == *f* ]] && force=1
+        ;;
+    esac
+  done
+
+  [ "$staged" -eq 1 ] && [ "$worktree" -eq 0 ] && [ "$force" -eq 0 ]
+}
 
 # Print a reason and return 0 when the command matches a dangerous pattern.
 git_guardrails_dangerous_violation() {
   local cmd="$1" pattern
   for pattern in "${GIT_GUARDRAILS_PATTERNS[@]}"; do
+    if [ "$pattern" = "$GIT_GUARDRAILS_RESTORE_PATTERN" ] &&
+      git_guardrails_restore_staged_only "$cmd"; then
+      continue
+    fi
     if printf '%s\n' "$cmd" | grep -Eq "$pattern"; then
       printf "BLOCKED: matches dangerous pattern '%s'." "$pattern"
       return 0
