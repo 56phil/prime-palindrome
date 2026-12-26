@@ -38,13 +38,6 @@ The Makefile finds CLN with `pkg-config --cflags-only-I cln` and
 `pkg-config --libs-only-L cln`, falling back to `brew --prefix cln` and then to
 `/usr/local`.
 
-### Xcode
-
-`cln test/cln test.xcodeproj` is the original project. Its header and library
-search paths are hard-coded to `/usr/local/Cellar/cln/1.3.4`, which does not
-exist on Apple-silicon Homebrew (prefix `/opt/homebrew`). Use the Makefile, or
-point the target's search paths at your CLN installation.
-
 ## How it works
 
 | Function | Role |
