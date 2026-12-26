@@ -23,10 +23,23 @@ The rest of the code uses the C++ standard library.
 ## Build and run
 
 ```sh
-make        # build bin/prime-palindrome
+make        # build bin/prime-palindrome and compile_commands.json
 make run    # build if needed, then run
-make clean  # remove bin/
+make clean  # remove bin/ and compile_commands.json
 ```
+
+### Editor support
+
+`make` also writes `compile_commands.json` for clangd and other language
+servers, and refreshes it whenever the Makefile changes; `make compile_commands`
+forces a rewrite (use it after overriding flags on the command line). Without
+that file your editor falls back to `../compile_flags.txt`, which belongs to
+another project in this directory tree and reports bogus errors such as
+`'cln/cln.h' file not found`.
+
+A running clangd picks the file up by itself — no editor restart. Measured:
+about 30 s after the file is created or rewritten, clangd reloads it and
+re-publishes diagnostics.
 
 Override any of the defaults on the command line:
 
@@ -58,11 +71,15 @@ Two kinds of lines are interleaved:
 ```text
 988,888,888,…,891,242,198,…,888,889        prime palindrome (153 digits)
    3        388  4                          centre hit
+centres: 10  iteration: 2,603  centre digit: 3   final hit, labelled
 ```
 
 The summary columns are the running count of distinct centres, the zero-based
 iteration at which the hit occurred, and the first digit of the repeated centre
 value. The count and index are right-aligned in 4 and 11 columns.
+
+The tenth hit is the last line of output, so it is printed with each value
+labelled instead of in columns.
 
 ## Notes
 
