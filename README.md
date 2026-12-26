@@ -2,11 +2,13 @@
 
 Search for prime palindromes that repeat a block of digits at their centre.
 
-The program starts from a 153-digit number made entirely of eights and walks
-upward through palindromes, keeping only the probable primes. Every prime
-palindrome is printed with thousands separators. When the middle of a
-palindrome is a run of four or more identical digits, that run is reported as a
-*centre hit*; the search stops once ten distinct centre values have been seen.
+The program takes the upper (leading) half of the first palindrome on the
+command line, mirrors it into that palindrome, and walks upward through
+palindromes, keeping only the probable primes. Every prime palindrome is
+printed with thousands separators when `--print-palindromes` is set. When the
+middle of a palindrome is a run of four or more identical digits, that run is
+reported as a *centre hit*; the search stops once ten distinct centre values
+have been seen.
 
 ## Requirements
 
@@ -28,8 +30,17 @@ finds it with `pkg-config`, falling back to Homebrew (`/opt/homebrew`) and
 ```sh
 cmake --preset release
 cmake --build --preset release
-./build/release/prime-palindrome            # centre hits and summary only
-./build/release/prime-palindrome -p         # also print each prime palindrome
+./build/release/prime-palindrome 12345      # first palindrome 123454321
+./build/release/prime-palindrome -p 12345   # also print each prime palindrome
+```
+
+`<upper-part>` is the leading half of the first palindrome and must be at least
+two decimal digits without a leading zero. The first palindrome is tested
+before the search moves upward. The original run started from 77 eights, which
+mirrors to the 153-digit all-eights palindrome:
+
+```sh
+./build/release/prime-palindrome -p "$(printf '8%.0s' {1..77})"
 ```
 
 `--print-palindromes` (`-p`) enables the per-palindrome lines; without it only
@@ -124,9 +135,11 @@ tests/
 
 | Function | Role |
 | --- | --- |
+| `pp::palindromeFromUpper(upper)` | Mirrors the leading half into an odd-length palindrome: `12345` → `123454321`. |
 | `pp::nextPalindrome(n)` | Smallest odd-length palindrome greater than `n`. For odd `n` it increments the left half and mirrors it; even input, or an even result, goes to `makePalindromeOdd`. |
 | `pp::makePalindromeOdd(n)` | Increments `n`, skips multiples of 5, and builds an odd-length palindrome by mirroring the digits right of the midpoint. |
-| `pp::nextPrimePalindrome(n)` | Calls `nextPalindrome` until `isprobprime` accepts the result. |
+| `pp::nextPrimePalindromeFrom(n)` | Calls `nextPalindrome` until `isprobprime` accepts the result; returns `n` itself when it is already prime. |
+| `pp::nextPrimePalindrome(n)` | Like `nextPrimePalindromeFrom`, but always moves past `n`. |
 | `pp::chkCenter(n)` | Compares the two overlapping 3-digit windows at and just before the midpoint. Equal windows mean the four middle digits are identical; returns that value, else `-1`. |
 | `pp::fmt(n)` | Inserts `,` every three digits. |
 
@@ -158,4 +171,4 @@ hits and the summary are still printed.
 - `isprobprime` is probabilistic, so matches are *probable* primes.
 - The loop has no numeric bound: it ends only when ten distinct centres have
   been collected. Measured here: about 29 s of CPU time for 2,604 prime
-  palindromes.
+  palindromes starting from 77 eights.

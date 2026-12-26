@@ -5,6 +5,14 @@
 
 namespace pp {
 
+cln::cl_I palindromeFromUpper(const std::string& upper) {
+  std::string digits = upper;
+  std::string mirrored = upper.substr(0, upper.size() - 1);
+  std::reverse(mirrored.begin(), mirrored.end());
+  digits.append(mirrored);
+  return {digits.c_str()};
+}
+
 int chkCenter(const cln::cl_I& n) {
   std::stringstream stream;
   stream << n;
@@ -22,6 +30,13 @@ cln::cl_I nextPrimePalindrome(cln::cl_I n) {
   do {
     n = nextPalindrome(n);
   } while (!cln::isprobprime(n));
+  return n;
+}
+
+cln::cl_I nextPrimePalindromeFrom(cln::cl_I n) {
+  while (!cln::isprobprime(n)) {
+    n = nextPalindrome(n);
+  }
   return n;
 }
 

@@ -18,44 +18,72 @@
 namespace {
 
 void printUsage(std::ostream& out, const char* program) {
-  out << "Usage: " << program << " [--print-palindromes]\n"
+  out << "Usage: " << program << " [--print-palindromes] <upper-part>\n"
       << "\n"
-      << "Searches for prime palindromes and stops after ten distinct centre "
-         "values.\n"
+      << "Mirrors <upper-part> into the first palindrome, then searches upward "
+         "for prime\n"
+      << "palindromes until ten distinct centre values have been seen.\n"
       << "\n"
       << "  -p, --print-palindromes  print every prime palindrome as it is "
          "found\n"
       << "  -h, --help               show this help and exit\n";
 }
 
+int usageError(const std::string& message, const char* program) {
+  std::cerr << message << '\n';
+  printUsage(std::cerr, program);
+  return 2;
+}
+
+bool isValidUpperPart(const std::string& upper) {
+  return upper.size() >= 2 && upper.front() != '0' &&
+         upper.find_first_not_of("0123456789") == std::string::npos;
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
   bool printPalindromes = false;
+  bool endOfOptions = false;
+  bool haveUpperPart = false;
+  std::string upperPart;
+
   for (int i = 1; i < argc; ++i) {
     const std::string argument = argv[i];
-    if (argument == "-p" || argument == "--print-palindromes") {
+    if (!endOfOptions && argument == "--") {
+      endOfOptions = true;
+    } else if (!endOfOptions &&
+               (argument == "-p" || argument == "--print-palindromes")) {
       printPalindromes = true;
-    } else if (argument == "-h" || argument == "--help") {
+    } else if (!endOfOptions && (argument == "-h" || argument == "--help")) {
       printUsage(std::cout, argv[0]);
       return 0;
+    } else if (!endOfOptions && !argument.empty() && argument.front() == '-') {
+      return usageError("Unknown argument: " + argument, argv[0]);
+    } else if (haveUpperPart) {
+      return usageError("Unexpected argument: " + argument, argv[0]);
     } else {
-      std::cerr << "Unknown argument: " << argument << '\n';
-      printUsage(std::cerr, argv[0]);
-      return 2;
+      upperPart = argument;
+      haveUpperPart = true;
     }
   }
 
-  std::string eights;
-  eights.insert(0, 153, '8');
-  cln::cl_I n(eights.c_str());
+  if (!haveUpperPart) {
+    return usageError("Missing <upper-part> argument.", argv[0]);
+  }
+  if (!isValidUpperPart(upperPart)) {
+    return usageError("<upper-part> must be at least two decimal digits "
+                      "without a leading zero.",
+                      argv[0]);
+  }
 
+  cln::cl_I n = pp::palindromeFromUpper(upperPart);
   std::set<int> centres;
   std::cout.flags(std::ios::right);
 
   long iteration = 0;
-  do {
-    n = pp::nextPrimePalindrome(n);
+  for (;;) {
+    n = pp::nextPrimePalindromeFrom(n);
     if (printPalindromes) {
       std::cout << pp::fmt(n) << '\n';
     }
@@ -71,14 +99,16 @@ int main(int argc, char* argv[]) {
                     << "  iteration: " << pp::fmt(iteration)
                     << "  centre digit: " << pp::fmt(centre).substr(0, 1)
                     << '\n';
-        } else {
-          std::cout << std::setw(4) << centres.size() << std::setw(11)
-                    << pp::fmt(iteration) << std::setw(3)
-                    << pp::fmt(centre).substr(0, 1) << '\n';
+          break;
         }
+        std::cout << std::setw(4) << centres.size() << std::setw(11)
+                  << pp::fmt(iteration) << std::setw(3)
+                  << pp::fmt(centre).substr(0, 1) << '\n';
       }
     }
+
     iteration++;
-  } while (centres.size() < 10);
+    n = pp::nextPalindrome(n);
+  }
   return 0;
 }

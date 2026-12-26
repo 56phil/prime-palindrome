@@ -94,6 +94,15 @@ if(BUILD_TESTING)
 
   add_test(NAME cli_unknown_argument COMMAND prime-palindrome --no-such-flag)
   set_tests_properties(cli_unknown_argument PROPERTIES WILL_FAIL TRUE)
+
+  add_test(NAME cli_missing_upper_part COMMAND prime-palindrome)
+  set_tests_properties(cli_missing_upper_part PROPERTIES WILL_FAIL TRUE)
+
+  add_test(NAME cli_bad_upper_part COMMAND prime-palindrome 12a3)
+  set_tests_properties(cli_bad_upper_part PROPERTIES WILL_FAIL TRUE)
+
+  add_test(NAME cli_short_upper_part COMMAND prime-palindrome 7)
+  set_tests_properties(cli_short_upper_part PROPERTIES WILL_FAIL TRUE)
 endif()
 
 # --- Tooling ----------------------------------------------------------------

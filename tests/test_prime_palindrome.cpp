@@ -46,6 +46,17 @@ TEST_CASE("nextPalindrome returns the next odd-length palindrome",
   }
 }
 
+TEST_CASE("palindromeFromUpper mirrors the leading half", "[palindrome]") {
+  CHECK(pp::palindromeFromUpper("7") == cln::cl_I("7"));
+  CHECK(pp::palindromeFromUpper("1234") == cln::cl_I("1234321"));
+  CHECK(pp::palindromeFromUpper("12345") == cln::cl_I("123454321"));
+}
+
+TEST_CASE("nextPrimePalindromeFrom accepts n itself", "[prime]") {
+  CHECK(pp::nextPrimePalindromeFrom(cln::cl_I("131")) == cln::cl_I("131"));
+  CHECK(pp::nextPrimePalindromeFrom(cln::cl_I("121")) == cln::cl_I("131"));
+}
+
 TEST_CASE("nextPrimePalindrome skips composite palindromes", "[prime]") {
   CHECK(pp::nextPrimePalindrome(cln::cl_I("131")) == cln::cl_I("151"));
 }
