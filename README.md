@@ -12,54 +12,119 @@ palindrome is a run of four or more identical digits, that run is reported as a
 
 | Tool | Version | Notes |
 | --- | --- | --- |
-| C++ compiler | C++14 | `clang++` or `g++` |
-| [CLN](https://www.ginac.de/CLN/) | 1.3.x | `brew install cln` |
-| `make` | any | |
-| `pkg-config` | optional | used to locate CLN when present |
+| C++ compiler | C++17 | `clang++` or `g++` |
+| [CLN](https://www.ginac.de/CLN/) | 1.3.x | `brew install cln` / `apt install libcln-dev` |
+| CMake | 3.20+ | `brew install cmake` |
+| Ninja | any | used by the presets; `brew install ninja` |
+| [Catch2](https://github.com/catchorg/Catch2) | 3.x | optional: fetched automatically when not installed |
+| `clang-format`, `clang-tidy` | any | optional: enable the format/tidy targets |
 
-CLN is the only non-standard dependency: header `cln/cln.h`, library `-lcln`.
-The rest of the code uses the C++ standard library.
+CLN is the only runtime dependency: header `cln/cln.h`, library `-lcln`. CMake
+finds it with `pkg-config`, falling back to Homebrew (`/opt/homebrew`) and
+`/usr/local`.
 
 ## Build and run
 
 ```sh
-make        # build bin/prime-palindrome and compile_commands.json
-make run    # build if needed, then run
-make clean  # remove bin/ and compile_commands.json
+cmake --preset release
+cmake --build --preset release
+./build/release/prime-palindrome
 ```
 
-### Editor support
+Presets are defined in `CMakePresets.json`:
 
-`make` also writes `compile_commands.json` for clangd and other language
-servers, and refreshes it whenever the Makefile changes; `make compile_commands`
-forces a rewrite (use it after overriding flags on the command line). Without
-that file your editor falls back to `../compile_flags.txt`, which belongs to
-another project in this directory tree and reports bogus errors such as
-`'cln/cln.h' file not found`.
+| Preset | Purpose |
+| --- | --- |
+| `debug` | `-g`, no optimisation |
+| `release` | `-O3` (CMake default release flags) |
+| `asan` | debug with AddressSanitizer and UBSan |
+| `ci` | release with warnings as errors |
 
-A running clangd picks the file up by itself — no editor restart. Measured:
-about 30 s after the file is created or rewritten, clangd reloads it and
-re-publishes diagnostics.
-
-Override any of the defaults on the command line:
+Without Ninja, configure a single directory by hand:
 
 ```sh
-make CXX=g++ CXXFLAGS="-std=c++14 -O3 -march=native"
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+./build/prime-palindrome
 ```
 
-The Makefile finds CLN with `pkg-config --cflags-only-I cln` and
-`pkg-config --libs-only-L cln`, falling back to `brew --prefix cln` and then to
-`/usr/local`.
+## Tests
+
+[`Catch2`](https://github.com/catchorg/Catch2) v3 drives the unit tests. CMake
+uses an installed copy when available and otherwise fetches v3.8.1.
+
+```sh
+cmake --preset debug
+cmake --build --preset debug
+ctest --preset debug
+```
+
+The sanitizer preset runs the same suite under ASan/UBSan:
+
+```sh
+cmake --preset asan
+cmake --build --preset asan
+ctest --preset asan
+```
+
+## Tooling
+
+| Command | Effect |
+| --- | --- |
+| `cmake --build --preset debug --target format` | rewrite sources with `.clang-format` |
+| `cmake --build --preset debug --target format-check` | fail on unformatted sources |
+| `cmake --build --preset debug --target tidy` | run `.clang-tidy` over `src/` |
+
+The format and tidy targets are only created when `clang-format` and
+`clang-tidy` are found. Homebrew's LLVM is keg-only, so its tools live in
+`/opt/homebrew/opt/llvm/bin`; CMake looks there as well.
+
+`.editorconfig`, `.clang-format` and `.clang-tidy` keep editors and CI
+consistent.
+
+## Editor support
+
+CMake writes `compile_commands.json` into each preset build directory
+(`build/release/compile_commands.json`, ...). Point clangd at it, for example
+with a symlink at the repository root:
+
+```sh
+ln -sf build/release/compile_commands.json compile_commands.json
+```
+
+The symlink is git-ignored. Without a compilation database clangd falls back
+to `../compile_flags.txt`, which belongs to another project in this directory
+tree and reports bogus errors such as `'cln/cln.h' file not found`.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and pull request: configure the
+`ci` preset, build, run `ctest`, check formatting with a pinned clang-format,
+and run clang-tidy.
+
+## Project layout
+
+```text
+CMakeLists.txt          targets, dependencies, tooling targets
+CMakePresets.json       debug / release / asan / ci presets
+src/
+  prime_palindrome.hpp  search primitives
+  prime_palindrome.cpp
+  main.cpp              search loop and output
+tests/
+  test_prime_palindrome.cpp
+.github/workflows/ci.yml
+```
 
 ## How it works
 
 | Function | Role |
 | --- | --- |
-| `nextPalindrome(n)` | Smallest palindrome greater than `n`. For odd `n` it increments the left half and mirrors it; even input, or an even result, goes to `makePalindromeOdd`. |
-| `makePalindromeOdd(n)` | Increments `n`, skips multiples of 5, and builds an odd-length palindrome by mirroring the digits right of the midpoint. |
-| `nextPrimePalindrome(n)` | Calls `nextPalindrome` until `isprobprime` accepts the result. |
-| `chkCenter(n)` | Compares the two overlapping 3-digit windows at and just before the midpoint. Equal windows mean the four middle digits are identical; returns that value, else `-1`. |
-| `fmt(n)` | Inserts `,` every three digits. |
+| `pp::nextPalindrome(n)` | Smallest odd-length palindrome greater than `n`. For odd `n` it increments the left half and mirrors it; even input, or an even result, goes to `makePalindromeOdd`. |
+| `pp::makePalindromeOdd(n)` | Increments `n`, skips multiples of 5, and builds an odd-length palindrome by mirroring the digits right of the midpoint. |
+| `pp::nextPrimePalindrome(n)` | Calls `nextPalindrome` until `isprobprime` accepts the result. |
+| `pp::chkCenter(n)` | Compares the two overlapping 3-digit windows at and just before the midpoint. Equal windows mean the four middle digits are identical; returns that value, else `-1`. |
+| `pp::fmt(n)` | Inserts `,` every three digits. |
 
 `main` keeps a `std::set<int>` of centre values, so each value is reported only
 once, and exits when the set reaches ten entries.
@@ -87,4 +152,3 @@ labelled instead of in columns.
 - The loop has no numeric bound: it ends only when ten distinct centres have
   been collected. Measured here: about 29 s of CPU time for 2,604 prime
   palindromes.
-- The source path contains spaces; the Makefile escapes them.
