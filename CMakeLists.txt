@@ -87,6 +87,13 @@ if(BUILD_TESTING)
 
   include(Catch)
   catch_discover_tests(prime_palindrome_tests)
+
+  add_test(NAME cli_help COMMAND prime-palindrome --help)
+  set_tests_properties(cli_help PROPERTIES
+    PASS_REGULAR_EXPRESSION "Usage: .*--print-palindromes")
+
+  add_test(NAME cli_unknown_argument COMMAND prime-palindrome --no-such-flag)
+  set_tests_properties(cli_unknown_argument PROPERTIES WILL_FAIL TRUE)
 endif()
 
 # --- Tooling ----------------------------------------------------------------

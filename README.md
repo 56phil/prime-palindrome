@@ -28,8 +28,12 @@ finds it with `pkg-config`, falling back to Homebrew (`/opt/homebrew`) and
 ```sh
 cmake --preset release
 cmake --build --preset release
-./build/release/prime-palindrome
+./build/release/prime-palindrome            # centre hits and summary only
+./build/release/prime-palindrome -p         # also print each prime palindrome
 ```
+
+`--print-palindromes` (`-p`) enables the per-palindrome lines; without it only
+centre hits and the final summary are printed. `--help` (`-h`) shows usage.
 
 Presets are defined in `CMakePresets.json`:
 
@@ -131,7 +135,7 @@ once, and exits when the set reaches ten entries.
 
 ## Output
 
-Two kinds of lines are interleaved:
+Two kinds of lines are interleaved when `--print-palindromes` is set:
 
 ```text
 988,888,888,…,891,242,198,…,888,889        prime palindrome (153 digits)
@@ -145,6 +149,9 @@ value. The count and index are right-aligned in 4 and 11 columns.
 
 The tenth hit is the last line of output, so it is printed with each value
 labelled instead of in columns.
+
+Without `--print-palindromes` the prime palindrome lines are omitted; centre
+hits and the summary are still printed.
 
 ## Notes
 

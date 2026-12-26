@@ -15,7 +15,37 @@
 #include <string>
 #include <utility>
 
-int main() {
+namespace {
+
+void printUsage(std::ostream& out, const char* program) {
+  out << "Usage: " << program << " [--print-palindromes]\n"
+      << "\n"
+      << "Searches for prime palindromes and stops after ten distinct centre "
+         "values.\n"
+      << "\n"
+      << "  -p, --print-palindromes  print every prime palindrome as it is "
+         "found\n"
+      << "  -h, --help               show this help and exit\n";
+}
+
+} // namespace
+
+int main(int argc, char* argv[]) {
+  bool printPalindromes = false;
+  for (int i = 1; i < argc; ++i) {
+    const std::string argument = argv[i];
+    if (argument == "-p" || argument == "--print-palindromes") {
+      printPalindromes = true;
+    } else if (argument == "-h" || argument == "--help") {
+      printUsage(std::cout, argv[0]);
+      return 0;
+    } else {
+      std::cerr << "Unknown argument: " << argument << '\n';
+      printUsage(std::cerr, argv[0]);
+      return 2;
+    }
+  }
+
   std::string eights;
   eights.insert(0, 153, '8');
   cln::cl_I n(eights.c_str());
@@ -26,7 +56,9 @@ int main() {
   long iteration = 0;
   do {
     n = pp::nextPrimePalindrome(n);
-    std::cout << pp::fmt(n) << '\n';
+    if (printPalindromes) {
+      std::cout << pp::fmt(n) << '\n';
+    }
 
     const int centre = pp::chkCenter(n);
     if (centre >= 0) {
